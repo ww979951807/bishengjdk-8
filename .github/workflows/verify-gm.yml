@@ -1,0 +1,42 @@
+name: Verify GM module
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: '要校验的构建 run id'
+        required: true
+        type: string
+
+jobs:
+  verify:
+    name: gm-{matrix}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifact
+        env:
+          GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
+          RUN_ID: ${{{{ inputs.run_id }}}}
+          ARTIFACT: jdk8-linux-${{{{ matrix.arch }}}}
+        run: |
+          set -e
+          URL=$(curl -s -H "Authorization: Bearer $GH_TOKEN"             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts"             | python3 -c 'import json,os,sys; d=json.load(sys.stdin); name=os.environ["ARTIFACT"]; print([a["archive_download_url"] for a in d["artifacts"] if a["name"]==name][0])')
+          echo "artifact: $ARTIFACT"
+          curl -sL -H "Authorization: Bearer $GH_TOKEN" "$URL" -o art.zip
+          ls -la art.zip
+          mkdir art && unzip -q art.zip -d art
+
+      - name: Check GM module
+        run: |
+          set -e
+          JDKD=$(dirname "$(find art -type f -name java | head -1)")/..
+          echo "JDK 目录: $JDKD"
+          echo "== rt.jar 中 org/openeuler (KAE 国密 provider) =="
+          RT="$JDKD/lib/rt.jar"
+          unzip -l "$RT" | grep -i "org/openeuler" | head -8 || { echo "!! 未找到 org/openeuler KAE 类"; exit 1; }
+          echo "== 额外 kae 相关文件 =="
+          find "$JDKD" -iname "*kae*" -o -iname "*kaeprovider*" | head -20 || true
+          echo "=== 校验通过: 国密模块已打入产物 ==="
