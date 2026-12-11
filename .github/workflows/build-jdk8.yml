@@ -1,0 +1,49 @@
+name: Build JDK 8
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: 'Operating system'
+        required: true
+        type: choice
+        options: [linux, windows, macos]
+      arch:
+        description: 'Architecture'
+        required: true
+        type: choice
+        options: [x86_64, aarch64]
+jobs:
+  build:
+    if: github.event.inputs.os == 'linux'
+    runs-on: ${{ github.event.inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
+    container:
+      image: openeuler/openeuler:20.03
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          yum install -y gcc gcc-c++ make autoconf zip unzip tar \
+            freetype-devel cups-devel alsa-lib-devel libffi-devel \
+            libXtst-devel libXt-devel libXrender-devel libXrandr-devel libXi-devel \
+            openssl-devel wget curl || yum install -y $(echo)
+      - name: Install boot JDK
+        run: |
+          if [ "${{ github.event.inputs.arch }}" = "aarch64" ]; then AARCH=aarch64; else AARCH=x64; fi
+          BOOT=8
+          curl -sL "https://api.adoptium.net/v3/binary/latest/${BOOT}/ga/linux/${AARCH}/jdk/hotspot/normal/eclipse" -o /tmp/boot.tar.gz
+          mkdir -p /opt/bootjdk && tar -xzf /tmp/boot.tar.gz -C /opt/bootjdk --strip-components=1
+      - name: Configure
+        run: bash configure --with-boot-jdk=/opt/bootjdk
+      - name: Build
+        run: make images
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jdk8-linux-${{ github.event.inputs.arch }}
+          path: build/*/images/jdk/
+  unsupported:
+    if: github.event.inputs.os != 'linux'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::error::Only linux is supported for now (windows/macos reserved for future)"
