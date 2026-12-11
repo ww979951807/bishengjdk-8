@@ -81,6 +81,18 @@ jobs:
         run: bash configure --with-boot-jdk=/opt/bootjdk --enable-kae
       - name: Build
         run: make images
+      - name: Install KAE GM provider into image
+        run: |
+          set -e
+          IMG=$(ls -d build/*/images/j2sdk-image 2>/dev/null | head -1)
+          echo "image dir: $IMG"
+          KAE_JAR=$(find build -path "*/jce/unsigned/kae_openssl.jar" 2>/dev/null | head -1)
+          KAE_SO=$(find build -name "libj2kae.so" 2>/dev/null | head -1)
+          echo "kae jar: $KAE_JAR"
+          echo "kae so: $KAE_SO"
+          if [ -n "$KAE_JAR" ]; then mkdir -p "$IMG/jre/lib/ext"; cp -v "$KAE_JAR" "$IMG/jre/lib/ext/"; fi
+          if [ -n "$KAE_SO" ]; then ARCHD=$(ls -d "$IMG"/jre/lib/*/ | grep -v ext | head -1); mkdir -p "$ARCHD"; cp -v "$KAE_SO" "$ARCHD"; fi
+          ls -la "$IMG/jre/lib/ext/" || true
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
