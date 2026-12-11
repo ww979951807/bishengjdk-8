@@ -68,6 +68,8 @@ jobs:
           ref: ${{ inputs.tag != '' && inputs.tag || github.ref }}
       - name: Install build dependencies
         run: |
+          sed -i -e 's|http://repo.openeuler.org|https://mirrors.huaweicloud.com/openeuler|g' -e 's|https://repo.openeuler.org|https://mirrors.huaweicloud.com/openeuler|g' /etc/yum.repos.d/*.repo || true
+          yum clean all
           yum install -y gcc gcc-c++ make autoconf zip unzip tar diffutils patch \
             freetype-devel fontconfig-devel cups-devel alsa-lib-devel libffi-devel \
             libXtst-devel libXt-devel libXrender-devel libXrandr-devel libXi-devel \
