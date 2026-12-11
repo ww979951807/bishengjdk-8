@@ -3,12 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       os:
-        description: '构建目标，逗号隔开，可选: linux, windows, macos'
+        description: '构建目标，逗号隔开，可选: linux,windows,macos'
         required: true
         type: string
         default: 'linux'
       arch:
-        description: '构建架构，逗号隔开，可选: x86_64, aarch64'
+        description: '构建架构，逗号隔开，可选: x86_64,aarch64'
         required: true
         type: string
         default: 'x86_64'
