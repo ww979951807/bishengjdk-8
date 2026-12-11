@@ -68,7 +68,7 @@ jobs:
           ref: ${{ inputs.tag != '' && inputs.tag || github.ref }}
       - name: Install build dependencies
         run: |
-          yum install -y gcc gcc-c++ make autoconf zip unzip tar \
+          yum install -y gcc gcc-c++ make autoconf zip unzip tar diffutils patch \
             freetype-devel cups-devel alsa-lib-devel libffi-devel \
             libXtst-devel libXt-devel libXrender-devel libXrandr-devel libXi-devel \
             openssl-devel wget curl
