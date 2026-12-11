@@ -38,12 +38,11 @@ jobs:
           ls "$JDKD"
           ls "$JDKD/lib" | head -30
           find "$JDKD" -name "*.jar" | head -30
-          echo "== strict check: openeuler/kae in jars =="
-          ENTRIES=$(unzip -l "$JDKD/lib/rt.jar" | grep -iE "openeuler|kae" | head -20)
-          if [ -z "$ENTRIES" ]; then
-            for j in $(find "$JDKD" -name "*.jar"); do echo "--- $j"; unzip -l "$j" | grep -iE "openeuler|kae" | head -5; done
-            echo "!! no GM (openeuler/kae) classes found anywhere"; exit 1
-          fi
+          echo "== strict check: openeuler/kae in rt.jar =="
+          RT=$(find "$JDKD" -name "rt.jar" | head -1)
+          echo "rt.jar: $RT"
+          ENTRIES=$(unzip -l "$RT" | grep -iE "openeuler|kae" | head -20)
+          if [ -z "$ENTRIES" ]; then echo "!! no GM (openeuler/kae) classes found"; exit 1; fi
           echo "$ENTRIES"
           echo "== extra kae files =="
           find "$JDKD" -iname "*kae*" | head -20 || true
