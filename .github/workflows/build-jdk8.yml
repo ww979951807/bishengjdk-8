@@ -85,7 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jdk8-linux-${{ matrix.arch }}
-          path: build/*/images/jdk/
+          path: build/*/images/j2sdk-image/
 
   build-other:
     name: ${{ matrix.os }}-${{ matrix.arch }}
@@ -127,4 +127,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jdk8-${{ matrix.os }}-${{ matrix.arch }}
-          path: build/*/images/jdk/
+          path: build/*/images/j2sdk-image/
