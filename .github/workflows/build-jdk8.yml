@@ -3,19 +3,55 @@ on:
   workflow_dispatch:
     inputs:
       os:
-        description: 'Operating system'
+        description: 'Operating system (all = 三平台并行)'
         required: true
         type: choice
-        options: [linux, windows, macos]
+        default: linux
+        options: [all, linux, windows, macos]
       arch:
-        description: 'Architecture'
+        description: 'Architecture (all = 两种架构并行)'
         required: true
         type: choice
-        options: [x86_64, aarch64]
+        default: x86_64
+        options: [all, x86_64, aarch64]
+
 jobs:
-  build:
-    if: github.event.inputs.os == 'linux'
-    runs-on: ${{ github.event.inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      linux: ${{ steps.m.outputs.linux }}
+      other: ${{ steps.m.outputs.other }}
+    steps:
+      - id: m
+        shell: bash
+        run: |
+          python3 - <<'PYEOF'
+          import json, os
+          os_in = "${{ inputs.os }}"
+          arch_in = "${{ inputs.arch }}"
+          oses = ["linux", "windows", "macos"] if os_in == "all" else [os_in]
+          arches = ["x86_64", "aarch64"] if arch_in == "all" else [arch_in]
+          linux, other = [], []
+          for o in oses:
+              for a in arches:
+                  if o == "linux":
+                      linux.append({"arch": a})
+                  else:
+                      runner = "windows-latest" if o == "windows" else ("macos-14" if a == "aarch64" else "macos-13")
+                      other.append({"os": o, "arch": a, "runner": runner})
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("linux=" + json.dumps({"include": linux}) + "\n")
+              f.write("other=" + json.dumps({"include": other}) + "\n")
+          PYEOF
+
+  build-linux:
+    name: linux-${{ matrix.arch }}
+    needs: setup
+    if: ${{ fromJSON(needs.setup.outputs.linux).include[0] != null }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.setup.outputs.linux) }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
     container:
       image: openeuler/openeuler:20.03
       options: --privileged
@@ -26,12 +62,11 @@ jobs:
           yum install -y gcc gcc-c++ make autoconf zip unzip tar \
             freetype-devel cups-devel alsa-lib-devel libffi-devel \
             libXtst-devel libXt-devel libXrender-devel libXrandr-devel libXi-devel \
-            openssl-devel wget curl || yum install -y $(echo)
+            openssl-devel wget curl
       - name: Install boot JDK
         run: |
-          if [ "${{ github.event.inputs.arch }}" = "aarch64" ]; then AARCH=aarch64; else AARCH=x64; fi
-          BOOT=8
-          curl -sL "https://api.adoptium.net/v3/binary/latest/${BOOT}/ga/linux/${AARCH}/jdk/hotspot/normal/eclipse" -o /tmp/boot.tar.gz
+          AARCH=${{ matrix.arch == 'aarch64' && 'aarch64' || 'x64' }}
+          curl -sL "https://api.adoptium.net/v3/binary/latest/8/ga/linux/${AARCH}/jdk/hotspot/normal/eclipse" -o /tmp/boot.tar.gz
           mkdir -p /opt/bootjdk && tar -xzf /tmp/boot.tar.gz -C /opt/bootjdk --strip-components=1
       - name: Configure
         run: bash configure --with-boot-jdk=/opt/bootjdk
@@ -40,10 +75,45 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jdk8-linux-${{ github.event.inputs.arch }}
+          name: jdk8-linux-${{ matrix.arch }}
           path: build/*/images/jdk/
-  unsupported:
-    if: github.event.inputs.os != 'linux'
-    runs-on: ubuntu-latest
+
+  build-other:
+    name: ${{ matrix.os }}-${{ matrix.arch }}
+    needs: setup
+    if: ${{ fromJSON(needs.setup.outputs.other).include[0] != null }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.setup.outputs.other) }}
+    runs-on: ${{ matrix.runner }}
     steps:
-      - run: echo "::error::Only linux is supported for now (windows/macos reserved for future)"
+      - uses: actions/checkout@v4
+      - name: Install boot JDK (windows)
+        if: matrix.os == 'windows'
+        shell: bash
+        run: |
+          A=${{ matrix.arch == 'aarch64' && 'aarch64' || 'x64' }}
+          curl -sL "https://api.adoptium.net/v3/binary/latest/8/ga/windows/${A}/jdk/hotspot/normal/eclipse" -o "$RUNNER_TEMP/boot.zip"
+          mkdir -p "$RUNNER_TEMP/bjdk"
+          /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/boot.zip" -C "$RUNNER_TEMP/bjdk"
+          echo "BOOTJDK_HOME=$(echo "$RUNNER_TEMP/bjdk"/*/ | head -1)" >> "$GITHUB_ENV"
+      - name: Install boot JDK (macos)
+        if: matrix.os == 'macos'
+        shell: bash
+        run: |
+          A=${{ matrix.arch == 'aarch64' && 'aarch64' || 'x64' }}
+          brew install autoconf freetype
+          curl -sL "https://api.adoptium.net/v3/binary/latest/8/ga/macos/${A}/jdk/hotspot/normal/eclipse" -o /tmp/boot.tar.gz
+          mkdir -p "$RUNNER_TEMP/bjdk" && tar -xzf /tmp/boot.tar.gz -C "$RUNNER_TEMP/bjdk"
+          echo "BOOTJDK_HOME=$(echo "$RUNNER_TEMP/bjdk"/*/Contents/Home | head -1)" >> "$GITHUB_ENV"
+      - name: Configure
+        shell: bash
+        run: bash configure --with-boot-jdk="$BOOTJDK_HOME"
+      - name: Build
+        shell: bash
+        run: make images
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jdk8-${{ matrix.os }}-${{ matrix.arch }}
+          path: build/*/images/jdk/
