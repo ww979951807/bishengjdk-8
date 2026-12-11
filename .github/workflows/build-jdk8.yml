@@ -12,6 +12,11 @@ on:
         required: true
         type: string
         default: 'x86_64'
+      tag:
+        description: '要构建的tag（留空则用默认GA版）'
+        required: false
+        type: string
+        default: 'jdk8u512-9-b012'
 
 jobs:
   setup:
@@ -59,6 +64,8 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - name: Install build dependencies
         run: |
           yum install -y gcc gcc-c++ make autoconf zip unzip tar \
@@ -90,6 +97,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
       - name: Install boot JDK (windows)
         if: matrix.os == 'windows'
         shell: bash
