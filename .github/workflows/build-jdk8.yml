@@ -2,18 +2,31 @@ name: Build JDK 8
 on:
   workflow_dispatch:
     inputs:
-      os:
-        description: 'Operating system (all = 三平台并行)'
-        required: true
-        type: choice
-        default: linux
-        options: [all, linux, windows, macos]
-      arch:
-        description: 'Architecture (all = 两种架构并行)'
-        required: true
-        type: choice
-        default: x86_64
-        options: [all, x86_64, aarch64]
+      linux:
+        description: '构建目标: Linux'
+        required: false
+        type: boolean
+        default: true
+      windows:
+        description: '构建目标: Windows'
+        required: false
+        type: boolean
+        default: false
+      macos:
+        description: '构建目标: macOS'
+        required: false
+        type: boolean
+        default: false
+      x86_64:
+        description: '构建架构: x86_64'
+        required: false
+        type: boolean
+        default: true
+      aarch64:
+        description: '构建架构: aarch64'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   setup:
@@ -27,10 +40,8 @@ jobs:
         run: |
           python3 - <<'PYEOF'
           import json, os
-          os_in = "${{ inputs.os }}"
-          arch_in = "${{ inputs.arch }}"
-          oses = ["linux", "windows", "macos"] if os_in == "all" else [os_in]
-          arches = ["x86_64", "aarch64"] if arch_in == "all" else [arch_in]
+          oses = [o for o, on in [("linux", "${{ inputs.linux }}"), ("windows", "${{ inputs.windows }}"), ("macos", "${{ inputs.macos }}")] if on == "true"]
+          arches = [a for a, on in [("x86_64", "${{ inputs.x86_64 }}"), ("aarch64", "${{ inputs.aarch64 }}")] if on == "true"]
           linux, other = [], []
           for o in oses:
               for a in arches:
