@@ -2,31 +2,16 @@ name: Build JDK 8
 on:
   workflow_dispatch:
     inputs:
-      linux:
-        description: '构建目标: Linux'
-        required: false
-        type: boolean
-        default: true
-      windows:
-        description: '构建目标: Windows'
-        required: false
-        type: boolean
-        default: false
-      macos:
-        description: '构建目标: macOS'
-        required: false
-        type: boolean
-        default: false
-      x86_64:
-        description: '构建架构: x86_64'
-        required: false
-        type: boolean
-        default: true
-      aarch64:
-        description: '构建架构: aarch64'
-        required: false
-        type: boolean
-        default: false
+      os:
+        description: '构建目标，逗号隔开，可选: linux, windows, macos'
+        required: true
+        type: string
+        default: 'linux'
+      arch:
+        description: '构建架构，逗号隔开，可选: x86_64, aarch64'
+        required: true
+        type: string
+        default: 'x86_64'
 
 jobs:
   setup:
@@ -40,8 +25,14 @@ jobs:
         run: |
           python3 - <<'PYEOF'
           import json, os
-          oses = [o for o, on in [("linux", "${{ inputs.linux }}"), ("windows", "${{ inputs.windows }}"), ("macos", "${{ inputs.macos }}")] if on == "true"]
-          arches = [a for a, on in [("x86_64", "${{ inputs.x86_64 }}"), ("aarch64", "${{ inputs.aarch64 }}")] if on == "true"]
+          valid_os = {"linux", "windows", "macos"}
+          valid_arch = {"x86_64", "aarch64"}
+          oses = [o.strip().lower() for o in "${{ inputs.os }}".split(",") if o.strip().lower() in valid_os]
+          arches = [a.strip().lower() for a in "${{ inputs.arch }}".split(",") if a.strip().lower() in valid_arch]
+          unknown_os = [o.strip() for o in "${{ inputs.os }}".split(",") if o.strip().lower() not in valid_os]
+          unknown_arch = [a.strip() for a in "${{ inputs.arch }}".split(",") if a.strip().lower() not in valid_arch]
+          if unknown_os or unknown_arch:
+              raise SystemExit("无效输入 os=%s arch=%s (可选: linux,windows,macos / x86_64,aarch64)" % (unknown_os, unknown_arch))
           linux, other = [], []
           for o in oses:
               for a in arches:
