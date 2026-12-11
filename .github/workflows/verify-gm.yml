@@ -34,9 +34,17 @@ jobs:
           set -e
           JDKD=$(dirname "$(find art -type f -name java | head -1)")/..
           echo "JDK dir: $JDKD"
-          echo "== org/openeuler (KAE GM provider) in rt.jar =="
-          RT="$JDKD/lib/rt.jar"
-          unzip -l "$RT" | grep -i "org/openeuler" | head -8 || { echo "!! org/openeuler KAE classes NOT found"; exit 1; }
+          echo "== diagnostic: JDK dir layout =="
+          ls "$JDKD"
+          ls "$JDKD/lib" | head -30
+          find "$JDKD" -name "*.jar" | head -30
+          echo "== strict check: openeuler/kae in jars =="
+          ENTRIES=$(unzip -l "$JDKD/lib/rt.jar" | grep -iE "openeuler|kae" | head -20)
+          if [ -z "$ENTRIES" ]; then
+            for j in $(find "$JDKD" -name "*.jar"); do echo "--- $j"; unzip -l "$j" | grep -iE "openeuler|kae" | head -5; done
+            echo "!! no GM (openeuler/kae) classes found anywhere"; exit 1
+          fi
+          echo "$ENTRIES"
           echo "== extra kae files =="
           find "$JDKD" -iname "*kae*" | head -20 || true
           echo "=== PASS: GM module verified in artifact ==="
