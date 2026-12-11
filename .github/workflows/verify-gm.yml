@@ -38,12 +38,13 @@ jobs:
           ls "$JDKD"
           ls "$JDKD/lib" | head -30
           find "$JDKD" -name "*.jar" | head -30
-          echo "== strict check: openeuler/kae in rt.jar =="
-          RT=$(find "$JDKD" -name "rt.jar" | head -1)
-          echo "rt.jar: $RT"
-          ENTRIES=$(unzip -l "$RT" | grep -iE "openeuler|kae" | head -20)
-          if [ -z "$ENTRIES" ]; then echo "!! no GM (openeuler/kae) classes found"; exit 1; fi
-          echo "$ENTRIES"
+          echo "== strict check: KAE GM provider in image =="
+          KJAR=$(find "$JDKD" -name "kae_openssl.jar" | head -1)
+          KSO=$(find "$JDKD" -name "libj2kae.so" | head -1)
+          echo "kae_openssl.jar: $KJAR"
+          echo "libj2kae.so: $KSO"
+          if [ -z "$KJAR" ] || [ -z "$KSO" ]; then echo "!! kae jar/so missing from image"; exit 1; fi
+          unzip -l "$KJAR" | grep -i "org/openeuler" | head -5 || { echo "!! kae jar has no openeuler classes"; exit 1; }
           echo "== extra kae files =="
           find "$JDKD" -iname "*kae*" | head -20 || true
           echo "=== PASS: GM module verified in artifact ==="
